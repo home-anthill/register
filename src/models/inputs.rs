@@ -6,7 +6,7 @@ use uuid::{Uuid, Version};
 
 use crate::errors::validation_error::ValidationError;
 
-const MAX_FIELD_LENGTH: usize = 256;
+const MAX_FIELD_LENGTH: usize = 50;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -40,8 +40,8 @@ impl RegisterInput {
         validate_uuid_field(&self.api_token, "apiToken")?;
 
         // Bounded string fields
-        validate_bounded_field(&self.model, "model")?;
-        validate_bounded_field(&self.manufacturer, "manufacturer")?;
+        validate_bounded_field(&self.model, "model", 2)?;
+        validate_bounded_field(&self.manufacturer, "manufacturer", 3)?;
 
         Ok(())
     }
@@ -55,11 +55,11 @@ pub fn validate_uuid_field(value: &str, name: &str) -> Result<(), ValidationErro
         .ok_or_else(|| ValidationError::new(format!("{} must be a valid UUID v4", name)))
 }
 
-fn validate_bounded_field(value: &str, name: &str) -> Result<(), ValidationError> {
-    if value.is_empty() || value.len() > MAX_FIELD_LENGTH {
+fn validate_bounded_field(value: &str, name: &str, min_length: usize) -> Result<(), ValidationError> {
+    if value.len() < min_length || value.len() > MAX_FIELD_LENGTH {
         return Err(ValidationError::new(format!(
-            "{} must be non-empty and at most {} characters",
-            name, MAX_FIELD_LENGTH
+            "{} must be between {} and {} characters",
+            name, min_length, MAX_FIELD_LENGTH
         )));
     }
     if !value.chars().all(|c| c.is_ascii() && !c.is_ascii_control()) {
@@ -95,6 +95,29 @@ mod tests {
         let input = valid_input();
 
         assert!(input.validate().is_ok());
+    }
+
+    #[test]
+    fn validate_identity_boundaries() {
+        for (model, manufacturer) in [("ab".to_string(), "abc".to_string()), ("a".repeat(50), "b".repeat(50))] {
+            let mut input = valid_input();
+            input.model = model;
+            input.manufacturer = manufacturer;
+            input.mac = "aA:bb:CC:dd:EE:ff".to_string();
+            assert!(input.validate().is_ok());
+        }
+        for (model, manufacturer) in [
+            ("a".to_string(), "abc".to_string()),
+            ("ab".to_string(), "ab".to_string()),
+            ("a".repeat(51), "abc".to_string()),
+            ("ab".to_string(), "b".repeat(51)),
+            ("model\u{7f}".to_string(), "abc".to_string()),
+        ] {
+            let mut input = valid_input();
+            input.model = model;
+            input.manufacturer = manufacturer;
+            assert!(input.validate().is_err());
+        }
     }
 
     #[test]
@@ -136,17 +159,17 @@ mod tests {
 
         let err = input.validate().expect_err("empty model must fail");
 
-        assert_eq!(err.message, "model must be non-empty and at most 256 characters");
+        assert_eq!(err.message, "model must be between 2 and 50 characters");
     }
 
     #[test]
     fn validate_rejects_too_long_manufacturer() {
         let mut input = valid_input();
-        input.manufacturer = "a".repeat(257);
+        input.manufacturer = "a".repeat(51);
 
         let err = input.validate().expect_err("too long manufacturer must fail");
 
-        assert_eq!(err.message, "manufacturer must be non-empty and at most 256 characters");
+        assert_eq!(err.message, "manufacturer must be between 3 and 50 characters");
     }
 
     #[test]

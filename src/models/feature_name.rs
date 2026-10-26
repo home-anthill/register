@@ -7,6 +7,13 @@ pub struct InvalidFeatureName;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FeatureName {
+    Pm1,
+    Pm25,
+    Pm4,
+    Pm10,
+    VocIndex,
+    NoxIndex,
+    TemperatureStatus,
     Temperature,
     Humidity,
     Light,
@@ -26,6 +33,13 @@ pub enum FeatureName {
 
 impl FeatureName {
     pub const ALL: &[Self] = &[
+        Self::Pm1,
+        Self::Pm25,
+        Self::Pm4,
+        Self::Pm10,
+        Self::VocIndex,
+        Self::NoxIndex,
+        Self::TemperatureStatus,
         Self::Temperature,
         Self::Humidity,
         Self::Light,
@@ -47,6 +61,12 @@ impl FeatureName {
         matches!(
             self,
             Self::Temperature
+                | Self::Pm1
+                | Self::Pm25
+                | Self::Pm4
+                | Self::Pm10
+                | Self::VocIndex
+                | Self::NoxIndex
                 | Self::Humidity
                 | Self::Light
                 | Self::AirPressure
@@ -62,6 +82,13 @@ impl FeatureName {
 
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::Pm1 => "pm1",
+            Self::Pm25 => "pm25",
+            Self::Pm4 => "pm4",
+            Self::Pm10 => "pm10",
+            Self::VocIndex => "vocIndex",
+            Self::NoxIndex => "noxIndex",
+            Self::TemperatureStatus => "temperatureStatus",
             Self::Temperature => "temperature",
             Self::Humidity => "humidity",
             Self::Light => "light",
@@ -102,6 +129,13 @@ impl FromStr for FeatureName {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
+            "pm1" => Ok(Self::Pm1),
+            "pm25" => Ok(Self::Pm25),
+            "pm4" => Ok(Self::Pm4),
+            "pm10" => Ok(Self::Pm10),
+            "vocIndex" => Ok(Self::VocIndex),
+            "noxIndex" => Ok(Self::NoxIndex),
+            "temperatureStatus" => Ok(Self::TemperatureStatus),
             "temperature" => Ok(Self::Temperature),
             "humidity" => Ok(Self::Humidity),
             "light" => Ok(Self::Light),

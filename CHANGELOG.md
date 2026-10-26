@@ -5,11 +5,14 @@
 ### Features
 
 - Added support for `altitude`, `co2`, `level`, and `ph` using the existing sensor patterns. Allow registration and value retrieval with float altitude/pH/CO₂ and integer level values.
+- Support `pm1`, `pm25`, `pm4`, `pm10`, `vocIndex`, and `noxIndex` as float sensor features.
 - Allow registration and value retrieval for numeric `iaq`, `voc`, and `eco2` features.
 - Added integer `mode` sensor registration and value retrieval for thermostat devices.
+- Register and retrieve `temperatureStatus` as an integer sensor feature through the existing sensor APIs.
 - Added idempotent `DELETE /sensors/<deviceUuid>/features/<featureUuid>` cleanup for
   removing registered sensor documents when a device is deleted upstream.
 - Disabled Rocket's default HTTP/2 feature to remove the vulnerable `h2` 0.3 dependency (RUSTSEC-2026-0258). The service continues to support HTTP/1.1.
+- Match admission identity limits: model 2–50 and manufacturer 3–50 printable ASCII characters; retain uppercase MAC persistence and add boundary coverage.
 
 ### Tests
 

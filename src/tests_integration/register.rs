@@ -268,6 +268,12 @@ async fn get_float_sensor_value() {
         (String::from("iaq"), 75.5),
         (String::from("voc"), 0.75),
         (String::from("eco2"), 650.0),
+        (String::from("pm1"), 12.3),
+        (String::from("pm25"), 12.3),
+        (String::from("pm4"), 12.3),
+        (String::from("pm10"), 12.3),
+        (String::from("vocIndex"), 12.3),
+        (String::from("noxIndex"), 12.3),
         (String::from("altitude"), -12.5),
         (String::from("ph"), 7.25),
         (String::from("co2"), 850.0),
@@ -418,4 +424,27 @@ async fn delete_sensor_returns_ok_when_missing() {
 
     // cleanup
     drop_all_collections(&db).await;
+}
+
+#[rocket::async_test]
+#[test_log::test]
+async fn temperature_status_reads_fault_and_recovery_through_standard_sensor_api() {
+    let client = Client::tracked(rocket()).await.unwrap();
+    let db = connect().await.unwrap();
+    let device = Uuid::new_v4().to_string();
+    let feature = Uuid::new_v4().to_string();
+    let body = build_register_input("63963ce7c7fd6d463c6c77a3", &device, &get_random_mac(), &feature);
+    let res = client.post("/sensors/register/temperatureStatus").header(ContentType::JSON).body(body).dispatch().await;
+    assert_eq!(res.status(), Status::Ok);
+    for code in [5, 0] {
+        update_sensor_int_value_by_uuid(&db, &device, &feature, "temperatureStatus", code).await.unwrap().unwrap();
+        let res = client.get(format!("/sensors/{device}/features/{feature}/temperatureStatus")).dispatch().await;
+        assert_eq!(res.status(), Status::Ok);
+        let body: Value = res.into_json().await.unwrap();
+        assert_eq!(body["value"].as_i64(), Some(code));
+    }
+    db.collection::<Document>(COLLECTION_NAME)
+        .delete_one(doc! {"deviceUuid": device, "featureUuid": feature})
+        .await
+        .unwrap();
 }

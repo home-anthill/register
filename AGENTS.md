@@ -29,12 +29,13 @@ Tests require a running MongoDB instance (see `.env_template` for `MONGO_URI`). 
 **Entry point:** `src/main.rs` launches the Rocket server via Rocket's `#[rocket::launch]` macro, attaches the DB connection handler, mounts API routes, and registers error catchers.
 
 **API routes** (`src/routes/api.rs`):
-- `POST /sensors/register/<feature_name>` — register a sensor (feature names: temperature, humidity, light, motion, airquality, airpressure, online). Request body is JSON `RegisterInput`; route validates input, checks for duplicates (409 Conflict if exists), inserts with `value = 0`, then responds with the inserted doc. Returns 400 Bad Request if JSON is malformed or body exceeds 8 KiB limit.
+- `POST /sensors/register/<feature_name>` — register a sensor (feature names are defined by `FeatureName::ALL` in `models/feature_name.rs`). Request body is JSON `RegisterInput`; route validates input, checks for duplicates (409 Conflict if exists), inserts with `value = 0`, then responds with the inserted doc. Returns 400 Bad Request if JSON is malformed or body exceeds 8 KiB limit.
 - `GET /sensors/<device_uuid>/features/<feature_uuid>/<feature_name>` — retrieve sensor value by device, feature UUID, and name. Returns 404 Not Found if sensor not found; returns JSON with integer or float `value` depending on feature type.
+- `DELETE /sensors/<device_uuid>/features/<feature_uuid>` — idempotently delete sensor records for device cleanup.
 - `GET /keepalive` — health check endpoint, responds with 200 OK.
 
 **Key modules:**
-- `models/feature_name.rs` — `FeatureName` enum (temperature, humidity, light, motion, airquality, airpressure, online) with `is_float()` method (determines whether values are f64 or i64), `as_str()`, `Display`, `FromStr` (returning `InvalidFeatureName` error), and `ALL` constant slice; `InvalidFeatureName` is a unit struct error type via `thiserror`.
+- `models/feature_name.rs` — `FeatureName` enum (all supported sensor names, including PM and gas indexes) with `is_float()` method (determines whether values are f64 or i64), `as_str()`, `Display`, `FromStr` (returning `InvalidFeatureName` error), and `ALL` constant slice; `InvalidFeatureName` is a unit struct error type via `thiserror`.
 - `models/sensor.rs` — generic `Sensor<V>` struct with fields `apiTokenHash`, `apiTokenEncrypted`, `deviceUuid`, `featureUuid`, `featureName`, `value`, `createdAt`, `modifiedAt`; type aliases `IntSensor = Sensor<i64>` and `FloatSensor = Sensor<f64>`; `RegisterInput::into_sensor_bson()` converts request to BSON; `SensorError` typed error.
 - `models/inputs.rs` — `RegisterInput` struct with snake_case JSON fields renamed to camelCase (`#[serde(rename_all = "camelCase")]`); `validate()` method (called by route handlers before DB operations); `validate_uuid_field()` public fn that requires UUID v4 format; `profileOwnerId` validated via `ObjectId::from_str()`. Validation errors return 400 with JSON body.
 - `db/mod.rs` — MongoDB connection initialization and lifecycle (`init()` attaches DB handler to Rocket). Ensures the unique compound index `(deviceUuid, featureUuid, featureName)` on startup (if conflict code 86 occurs, drops and recreates). Shared `pub COLLECTION_NAME` constant used by both production code and test helpers.
@@ -47,6 +48,28 @@ Tests require a running MongoDB instance (see `.env_template` for `MONGO_URI`). 
 - `tests_integration/` — integration tests against real MongoDB. Helper modules: `db_utils` provides test DB initialization and sensor fixture insertion; `test_utils` provides common test setup; `register`, `keepalive`, `errors_catchers` contain test cases.
 
 ## Data Flow & Error Responses
+
+### Shared sensor feature-name contract
+
+The case-sensitive sensor feature names are: `pm1`, `pm25`, `pm4`, `pm10`,
+`vocIndex`, `noxIndex`, `temperatureStatus`, `temperature`, `humidity`, `light`,
+`motion`, `airquality`, `airpressure`, `iaq`, `voc`, `eco2`, `altitude`, `co2`,
+`level`, `ph`, `online`, and `mode`.
+
+Keep `src/models/feature_name.rs` (`FeatureName`, `ALL`, `as_str`, and `FromStr`)
+and its tests aligned with `../admission/validators/register_req.go:validateFeatureReq`
+and admission's request-validation tests. Any addition, removal, or rename must
+update both services' code, tests, and these contract notes in both `AGENTS.md`
+files together. Admission must reject unsupported sensor names before downstream
+registration side effects; controller feature names are a separate contract.
+
+Changes to `RegisterInput::validate()` in `src/models/inputs.rs` must also be
+checked against admission's `DeviceRegisterReq` tags and validation tests. Shared
+restrictions include six colon-separated hexadecimal MAC octets (either case)
+and printable ASCII model/manufacturer text: model is 2–50 characters and
+manufacturer is 3–50. Keep these constraints aligned with admission, api-devices,
+and esp32-configurator. Admission uppercases MACs before duplicate lookup and
+downstream calls; register and api-devices also persist uppercase MACs.
 
 **Sensor registration flow:**
 1. Client sends `POST /sensors/register/temperature` with JSON body (deviceUuid, featureUuid, profileOwnerId, apiToken, macAddress)
@@ -82,7 +105,7 @@ All errors return JSON `{message: string, code: number}`. Examples:
 - `apiToken` from registration requests is never stored plaintext. Sensor documents store `apiTokenHash` (HMAC-SHA-256 with `API_TOKEN_HASH_SECRET`) for lookup and `apiTokenEncrypted` (AES-GCM with `API_TOKEN_ENCRYPTION_KEY`) so consumers can verify signed MQTT payloads.
 - MAC addresses are normalized to **uppercase** on insert (`to_ascii_uppercase()`).
 - New sensors are always inserted with `value = 0` (type default). The `consumer` service updates the `value`, `createdAt`, and `modifiedAt` fields later.
-- Float sensors (f64): `temperature`, `humidity`, `light`, `airpressure`. Integer sensors (i64): `motion`, `airquality`, `online`. This is governed by `FeatureName::is_float()`.
+- Float sensors (f64): `temperature`, `humidity`, `light`, `airpressure`, `mode`, `iaq`, `voc`, `eco2`, `altitude`, `co2`, `ph`, `pm1`, `pm25`, `pm4`, `pm10`, `vocIndex`, and `noxIndex`. Integer sensors (i64): `motion`, `airquality`, `level`, `temperatureStatus`, and `online`. This is governed by `FeatureName::is_float()`; thermostat mode uses float storage despite its discrete states.
 
 ## Configuration
 
