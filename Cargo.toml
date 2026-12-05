@@ -19,11 +19,11 @@ opt-level = 3
 panic = "abort"
 
 [dependencies]
-rocket = { version = "^0.5.2", features = ["uuid", "secrets", "json"] }
-mongodb = "^3.9.1"
-uuid ={ version = "^1.29.0", features = ["v4", "fast-rng", "macro-diagnostics"] }
+rocket = { version = "^0.5.4", features = ["uuid", "secrets", "json"] }
+mongodb = "^3.10.2"
+uuid = { version = "^1.29.3", features = ["v4", "fast-rng", "macro-diagnostics"] }
 hmac = "^0.13.0"
-sha2 = "^0.11.1"
+sha2 = "^0.11.3"
 base64 = "0.23.1"
 aes-gcm = "^0.11.1"
 # error handling
