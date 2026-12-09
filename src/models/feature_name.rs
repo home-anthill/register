@@ -29,6 +29,7 @@ pub enum FeatureName {
     Ph,
     Online,
     Mode,
+    IrCapture,
 }
 
 impl FeatureName {
@@ -55,6 +56,7 @@ impl FeatureName {
         Self::Ph,
         Self::Online,
         Self::Mode,
+        Self::IrCapture,
     ];
 
     pub fn is_float(self) -> bool {
@@ -104,6 +106,7 @@ impl FeatureName {
             Self::Ph => "ph",
             Self::Online => "online",
             Self::Mode => "mode",
+            Self::IrCapture => "irCapture",
         }
     }
 }
@@ -111,6 +114,15 @@ impl FeatureName {
 #[cfg(test)]
 mod tests {
     use super::FeatureName;
+
+    #[test]
+    fn ir_capture_is_a_supported_integer_feature() {
+        let feature = "irCapture".parse::<FeatureName>().unwrap();
+        assert_eq!(feature, FeatureName::IrCapture);
+        assert!(FeatureName::ALL.contains(&feature));
+        assert_eq!(feature.as_str(), "irCapture");
+        assert!(!feature.is_float());
+    }
 
     #[test]
     fn mode_is_a_float_feature() {
@@ -151,6 +163,7 @@ impl FromStr for FeatureName {
             "ph" => Ok(Self::Ph),
             "online" => Ok(Self::Online),
             "mode" => Ok(Self::Mode),
+            "irCapture" => Ok(Self::IrCapture),
             _ => Err(InvalidFeatureName),
         }
     }

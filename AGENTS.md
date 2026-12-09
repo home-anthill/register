@@ -58,7 +58,7 @@ Tests require a running MongoDB instance (see `.env_template` for `MONGO_URI`). 
 The case-sensitive sensor feature names are: `pm1`, `pm25`, `pm4`, `pm10`,
 `vocIndex`, `noxIndex`, `temperatureStatus`, `temperature`, `humidity`, `light`,
 `motion`, `airquality`, `airpressure`, `iaq`, `voc`, `eco2`, `altitude`, `co2`,
-`level`, `ph`, `online`, and `mode`.
+`level`, `ph`, `online`, `mode`, and `irCapture`.
 
 Keep `src/models/feature_name.rs` (`FeatureName`, `ALL`, `as_str`, and `FromStr`)
 and its tests aligned with `../admission/validators/register_req.go:validateFeatureReq`
@@ -109,7 +109,7 @@ All errors return JSON `{message: string, code: number}`. Examples:
 - `apiToken` from registration requests is never stored plaintext. Sensor documents store `apiTokenHash` (HMAC-SHA-256 with `API_TOKEN_HASH_SECRET`) for lookup and `apiTokenEncrypted` (AES-GCM with `API_TOKEN_ENCRYPTION_KEY`) so consumers can verify signed MQTT payloads.
 - MAC addresses are normalized to **uppercase** on insert (`to_ascii_uppercase()`).
 - New sensors are always inserted with `value = 0` (type default). The `consumer` service updates the `value`, `createdAt`, and `modifiedAt` fields later.
-- Float sensors (f64): `temperature`, `humidity`, `light`, `airpressure`, `mode`, `iaq`, `voc`, `eco2`, `altitude`, `co2`, `ph`, `pm1`, `pm25`, `pm4`, `pm10`, `vocIndex`, and `noxIndex`. Integer sensors (i64): `motion`, `airquality`, `level`, `temperatureStatus`, and `online`. This is governed by `FeatureName::is_float()`; thermostat mode uses float storage despite its discrete states.
+- Float sensors (f64): `temperature`, `humidity`, `light`, `airpressure`, `mode`, `iaq`, `voc`, `eco2`, `altitude`, `co2`, `ph`, `pm1`, `pm25`, `pm4`, `pm10`, `vocIndex`, and `noxIndex`. Integer sensors (i64): `motion`, `airquality`, `level`, `temperatureStatus`, `online`, and `irCapture`. This is governed by `FeatureName::is_float()`; thermostat mode uses float storage despite its discrete states.
 
 ## Configuration
 
